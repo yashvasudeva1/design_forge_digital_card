@@ -304,3 +304,21 @@ export function parseWalletCredentialsFromEnv(
     privateKey: cleanedKey,
   };
 }
+
+export function resolveGoogleWalletQrUrl(options: {
+  ready: boolean;
+  saveUrl: string | null | undefined;
+  currentOrigin?: string;
+}): string | null {
+  const directUrl = options.saveUrl?.trim() ?? '';
+  if (options.ready && /^https:\/\/pay\.google\.com\/gp\/v\/save\//i.test(directUrl)) {
+    return directUrl;
+  }
+
+  const origin = options.currentOrigin?.trim().replace(/\/+$/, '') ?? '';
+  if (options.ready && origin && /^https?:\/\//i.test(origin) && !isPrivatePreviewOrigin(origin)) {
+    return `${origin}/w`;
+  }
+
+  return null;
+}

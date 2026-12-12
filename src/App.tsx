@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { ArrowUpRight, Download, Mail, Phone } from 'lucide-react';
+import { ArrowUpRight, Download, Mail, Phone, UserPlus } from 'lucide-react';
 import { DESIGN_FORGE_CARD } from './data/designForgeCard';
 import type { WalletPassApiResponse } from './types/card';
-import { generateVCard } from './utils/cardLogic';
+import { generateVCard, resolveGoogleWalletQrUrl } from './utils/cardLogic';
 import { generateQrPngDataUrl, QrCodeCanvas } from './components/QrCodeCanvas';
 import { VisitingCardViewer } from './components/VisitingCardViewer';
 
@@ -34,7 +34,7 @@ export default function App() {
         }
       })
       .catch(() => {
-        // Fallback smoothly to offline vCard QR if Wallet pass endpoint is unavailable
+        // Keep Wallet pass state as unready if endpoint cannot be reached
       })
       .finally(() => {
         if (!cancelled) setLoadingPass(false);
@@ -45,16 +45,18 @@ export default function App() {
     };
   }, []);
 
-  const hasWalletSaveUrl = Boolean(walletPass?.ready && walletPass.saveUrl);
-  const qrValue =
-    hasWalletSaveUrl && walletPass?.saveUrl
-      ? walletPass.saveUrl
-      : generateVCard(DESIGN_FORGE_CARD);
-  const qrErrorCorrection = qrValue.length > 260 ? 'L' : 'M';
+  const currentOrigin = typeof window !== 'undefined' ? window.location.origin : '';
+  const walletQrUrl = resolveGoogleWalletQrUrl({
+    ready: Boolean(walletPass?.ready),
+    saveUrl: walletPass?.saveUrl,
+    currentOrigin,
+  });
+  const walletQrErrorCorrection = walletQrUrl && walletQrUrl.length > 260 ? 'L' : 'M';
+
+  const vCardValue = generateVCard(DESIGN_FORGE_CARD);
 
   const handleSaveContact = () => {
-    const vcf = generateVCard(DESIGN_FORGE_CARD);
-    const blob = new Blob([vcf], { type: 'text/vcard;charset=utf-8' });
+    const blob = new Blob([vCardValue], { type: 'text/vcard;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -63,17 +65,18 @@ export default function App() {
     URL.revokeObjectURL(url);
   };
 
-  const handleDownloadQrPng = async () => {
+  const handleDownloadQrPng = async (value: string, filename: string, errorCorrection: 'L' | 'M') => {
+    if (!value) return;
     const dataUrl = await generateQrPngDataUrl({
-      value: qrValue,
+      value,
       size: 1200,
       darkColor: '#09090B',
       lightColor: '#FFFFFF',
-      errorCorrection: qrErrorCorrection,
+      errorCorrection,
     });
     const a = document.createElement('a');
     a.href = dataUrl;
-    a.download = 'design-forge-google-wallet-qr.png';
+    a.download = filename;
     a.click();
   };
 
@@ -87,7 +90,7 @@ export default function App() {
     <div className="min-h-screen bg-[#FAFAFA] text-[#09090B] flex flex-col">
       {/* 3-Zone Top Bar */}
       <header className="sticky top-0 z-30 bg-[#FAFAFA]/92 backdrop-blur-md border-b border-zinc-200/80">
-        <div className="max-w-6xl mx-auto h-16 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-8">
+        <div className="max-w-[1240px] mx-auto h-16 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-8">
           <a
             href="#visiting-card"
             className="text-sm font-semibold tracking-[0.14em] text-zinc-950 whitespace-nowrap shrink-0"
@@ -112,6 +115,12 @@ export default function App() {
               Google Wallet
             </a>
             <a
+              href="#save-contact"
+              className="hover:text-zinc-950 transition-colors whitespace-nowrap shrink-0"
+            >
+              Save Contact
+            </a>
+            <a
               href={DESIGN_FORGE_CARD.website}
               target="_blank"
               rel="noreferrer"
@@ -121,31 +130,43 @@ export default function App() {
             </a>
           </nav>
 
-          <button
-            type="button"
-            onClick={handleSaveContact}
-            className="min-h-[40px] px-4 py-2 rounded-lg bg-[#1E1E1E] hover:bg-zinc-800 text-white text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            Save Contact
-          </button>
+          {walletQrUrl ? (
+            <a
+              href={walletQrUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="min-h-[40px] px-4 py-2 rounded-lg bg-[#1E1E1E] hover:bg-zinc-800 text-white text-xs font-medium inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0"
+            >
+              <GoogleWalletMark />
+              <span>Add to Wallet</span>
+            </a>
+          ) : (
+            <button
+              type="button"
+              onClick={handleSaveContact}
+              className="min-h-[40px] px-4 py-2 rounded-lg bg-[#1E1E1E] hover:bg-zinc-800 text-white text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Save Contact
+            </button>
+          )}
         </div>
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
+      <main className="flex-1 max-w-[1240px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-11">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
           {/* Left Column: Interactive Front & Back Visiting Card + Direct Contact */}
           <section
             id="visiting-card"
             aria-label="Design Forge visiting card"
-            className="lg:col-span-7 space-y-8"
+            className="lg:col-span-6 space-y-7"
           >
             <div className="space-y-2 max-w-xl">
               <p className="text-xs font-medium text-zinc-500">
                 {DESIGN_FORGE_CARD.studioName} · Digital Visiting Card
               </p>
               <h1
-                className="font-serif text-3xl sm:text-[42px] font-medium tracking-tight text-zinc-950 leading-[1.12]"
+                className="font-serif text-3xl sm:text-[40px] font-medium tracking-tight text-zinc-950 leading-[1.12]"
                 style={{ textWrap: 'balance' }}
               >
                 {DESIGN_FORGE_CARD.tagline}
@@ -199,84 +220,158 @@ export default function App() {
             </div>
           </section>
 
-          {/* Right Column: Dedicated Scan-to-Google-Wallet Pass Standee */}
+          {/* Right Column: Dual QR Standees — Google Wallet Pass + Save Contact */}
           <aside
-            id="google-wallet"
-            aria-label="Add Design Forge to Google Wallet"
-            className="lg:col-span-5 flex flex-col items-center lg:items-stretch space-y-5"
+            aria-label="Scan to save Design Forge card"
+            className="lg:col-span-6 space-y-4 lg:pt-[76px]"
           >
-            <div
-              data-testid="wallet-qr-standee"
-              className="w-full max-w-[400px] mx-auto rounded-[28px] overflow-hidden bg-[#1E1E1E] border border-zinc-800 shadow-xl text-center text-[#F4F4F5]"
-            >
-              <div className="px-7 pt-7 pb-4 flex justify-center">
-                <img
-                  src={DESIGN_FORGE_CARD.walletHeroAsset}
-                  alt={DESIGN_FORGE_CARD.brandName}
-                  referrerPolicy="no-referrer"
-                  className="w-full max-w-[240px] h-auto object-contain block"
-                />
-              </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 items-stretch">
+              {/* QR Card 1: Direct to Google Wallet (Primary Matte Charcoal Focal Standee) */}
+              <section
+                id="google-wallet"
+                data-testid="wallet-qr-standee"
+                aria-label="Add to Google Wallet QR code"
+                className="rounded-3xl bg-[#1E1E1E] border border-zinc-800 shadow-lg p-6 flex flex-col justify-between text-center text-[#F4F4F5]"
+              >
+                <div className="space-y-4">
+                  <div className="space-y-1">
+                    <div className="inline-flex items-center justify-center gap-2 text-sm font-semibold tracking-tight text-white">
+                      <GoogleWalletMark />
+                      <h2>Google Wallet</h2>
+                    </div>
+                    <p className="text-xs text-[#A3A3A3]">
+                      Scan to add visiting card pass
+                    </p>
+                  </div>
 
-              <div className="px-6 py-2 flex justify-center">
-                <div className="p-3.5 bg-white rounded-2xl shadow-sm">
-                  <QrCodeCanvas
-                    value={qrValue}
-                    size={240}
-                    darkColor="#09090B"
-                    lightColor="#FFFFFF"
-                    errorCorrection={qrErrorCorrection}
-                    label="Scan to save Design Forge to Google Wallet"
-                    testId="wallet-qr-code"
-                  />
+                  <div className="flex justify-center">
+                    {walletQrUrl ? (
+                      <div className="p-3 bg-white rounded-2xl">
+                        <QrCodeCanvas
+                          value={walletQrUrl}
+                          size={200}
+                          darkColor="#09090B"
+                          lightColor="#FFFFFF"
+                          errorCorrection={walletQrErrorCorrection}
+                          label="Scan to save Design Forge card in Google Wallet"
+                          testId="wallet-qr-code"
+                        />
+                      </div>
+                    ) : (
+                      <div
+                        data-testid="wallet-qr-placeholder"
+                        className="w-[224px] h-[224px] rounded-2xl bg-zinc-900/90 border border-zinc-800 p-5 flex flex-col items-center justify-center gap-3 text-center"
+                      >
+                        <img
+                          src={DESIGN_FORGE_CARD.walletLogoAsset}
+                          alt={DESIGN_FORGE_CARD.brandName}
+                          referrerPolicy="no-referrer"
+                          className="w-12 h-12 rounded-full object-contain"
+                        />
+                        <p className="text-xs font-medium text-zinc-200 leading-snug">
+                          {loadingPass
+                            ? 'Preparing Google Wallet pass...'
+                            : 'Google Wallet pass currently unavailable'}
+                        </p>
+                      </div>
+                    )}
+                  </div>
                 </div>
-              </div>
 
-              <div className="px-7 pt-4 pb-7 space-y-1">
-                <p className="text-sm font-medium tracking-tight text-white">
-                  {hasWalletSaveUrl
-                    ? 'Scan to add to Google Wallet'
-                    : loadingPass
-                    ? 'Preparing Google Wallet pass...'
-                    : 'Scan to save contact card'}
-                </p>
-                <p className="text-xs text-[#A3A3A3]">
-                  {DESIGN_FORGE_CARD.tagline}
-                </p>
-              </div>
-            </div>
+                <div className="pt-5 space-y-2.5">
+                  {walletQrUrl ? (
+                    <>
+                      <a
+                        href={walletQrUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="w-full min-h-[44px] px-4 py-2 rounded-xl bg-white hover:bg-zinc-100 text-zinc-950 text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
+                      >
+                        <GoogleWalletMark />
+                        <span>Add to Google Wallet</span>
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void handleDownloadQrPng(
+                            walletQrUrl,
+                            'design-forge-google-wallet-qr.png',
+                            walletQrErrorCorrection
+                          )
+                        }
+                        className="w-full min-h-[40px] px-4 py-2 rounded-xl border border-zinc-700 hover:bg-zinc-800/80 text-zinc-200 text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
+                      >
+                        <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Download Wallet QR</span>
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled
+                      className="w-full min-h-[44px] px-4 py-2 rounded-xl border border-zinc-800 bg-zinc-900/60 text-zinc-500 text-xs font-medium inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-not-allowed"
+                    >
+                      <GoogleWalletMark />
+                      <span>{loadingPass ? 'Loading Wallet Pass...' : 'Wallet Pass Unavailable'}</span>
+                    </button>
+                  )}
+                </div>
+              </section>
 
-            <div className="w-full max-w-[400px] mx-auto space-y-3">
-              {hasWalletSaveUrl && walletPass?.saveUrl && (
-                <a
-                  href={walletPass.saveUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="w-full min-h-[48px] px-5 py-3 rounded-full bg-[#1E1E1E] hover:bg-zinc-800 text-white text-sm font-medium inline-flex items-center justify-center gap-2.5 shadow-sm transition-colors whitespace-nowrap"
-                >
-                  <GoogleWalletMark />
-                  <span>Add to Google Wallet</span>
-                </a>
-              )}
+              {/* QR Card 2: Direct Save Contact vCard (Secondary Crisp White Structural Card) */}
+              <section
+                id="save-contact"
+                data-testid="contact-qr-standee"
+                aria-label="Save Contact QR code"
+                className="rounded-3xl bg-white border border-zinc-200 p-6 flex flex-col justify-between text-center text-zinc-950"
+              >
+                <div className="space-y-4">
+                  <div className="space-y-1">
+                    <div className="inline-flex items-center justify-center gap-2 text-sm font-semibold tracking-tight text-zinc-950">
+                      <UserPlus className="w-4 h-4 text-zinc-700" aria-hidden="true" />
+                      <h2>Save Contact</h2>
+                    </div>
+                    <p className="text-xs text-zinc-500">
+                      Scan to add to Phone Contacts
+                    </p>
+                  </div>
 
-              <div className="grid grid-cols-2 gap-2.5">
-                <button
-                  type="button"
-                  onClick={handleSaveContact}
-                  className="min-h-[44px] px-4 py-2 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-50 text-zinc-900 text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
-                >
-                  <Download className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Save Contact</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleDownloadQrPng()}
-                  className="min-h-[44px] px-4 py-2 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-50 text-zinc-900 text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
-                >
-                  <Download className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Download QR</span>
-                </button>
-              </div>
+                  <div className="flex justify-center">
+                    <div className="p-3 bg-white rounded-2xl border border-zinc-100">
+                      <QrCodeCanvas
+                        value={vCardValue}
+                        size={200}
+                        darkColor="#09090B"
+                        lightColor="#FFFFFF"
+                        errorCorrection="M"
+                        label="Scan to save Design Forge contact details"
+                        testId="contact-qr-code"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="pt-5 space-y-2.5">
+                  <button
+                    type="button"
+                    onClick={handleSaveContact}
+                    className="w-full min-h-[44px] px-4 py-2 rounded-xl bg-[#1E1E1E] hover:bg-zinc-800 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Save Contact (.vcf)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void handleDownloadQrPng(vCardValue, 'design-forge-contact-qr.png', 'M')
+                    }
+                    className="w-full min-h-[40px] px-4 py-2 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-50 text-zinc-800 text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Download Contact QR</span>
+                  </button>
+                </div>
+              </section>
             </div>
           </aside>
         </div>
@@ -284,7 +379,7 @@ export default function App() {
 
       {/* Quiet Footer */}
       <footer className="border-t border-zinc-200/80 py-6 mt-8">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-wrap items-center justify-between gap-4 text-xs text-zinc-500">
+        <div className="max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-wrap items-center justify-between gap-4 text-xs text-zinc-500">
           <p>
             {DESIGN_FORGE_CARD.brandName} · {DESIGN_FORGE_CARD.tagline}
           </p>

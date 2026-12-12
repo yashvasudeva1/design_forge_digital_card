@@ -9,6 +9,7 @@ import {
   generateVCard,
   isPrivatePreviewOrigin,
   parseWalletCredentialsFromEnv,
+  resolveGoogleWalletQrUrl,
   resolvePublicAssetUrl,
 } from './cardLogic.ts';
 
@@ -118,4 +119,24 @@ test('JWT claim builders produce compact skinny claims and valid inline claims',
   });
   assert.equal(inline.aud, 'google');
   assert.equal(inline.typ, 'savetowallet');
+});
+
+test('resolveGoogleWalletQrUrl returns direct Google Wallet link when ready and null when unconfigured', () => {
+  assert.equal(
+    resolveGoogleWalletQrUrl({
+      ready: true,
+      saveUrl: 'https://pay.google.com/gp/v/save/abc.def.ghi',
+      currentOrigin: 'http://localhost:3000',
+    }),
+    'https://pay.google.com/gp/v/save/abc.def.ghi'
+  );
+
+  assert.equal(
+    resolveGoogleWalletQrUrl({
+      ready: false,
+      saveUrl: null,
+      currentOrigin: 'https://my-card.vercel.app',
+    }),
+    null
+  );
 });
