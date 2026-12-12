@@ -1,0 +1,6 @@
+{
+  "name": "FolioPass",
+  "description": "Create a scannable QR code linking to your digital business card, curated portfolio, and Google Wallet pass.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
