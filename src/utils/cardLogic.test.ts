@@ -24,31 +24,43 @@ test('generateVCard creates valid vCard 3.0 for Design Forge', () => {
   assert.ok(vcf.endsWith('END:VCARD'));
 });
 
-test('buildDesignForgeWalletObject creates uncluttered matte charcoal pass with front hero and back image module', () => {
+test('buildDesignForgeWalletObject creates LinkedIn-style Wallet pass with top QR barcode and bottom visiting card graphic', () => {
   const pass = buildDesignForgeWalletObject(DESIGN_FORGE_CARD, {
     issuerId: '3388000000000000001',
     logoUrl: 'https://example.com/assets/wallet/design-forge-logo.png',
-    heroImageUrl: 'https://example.com/assets/wallet/design-forge-hero.png',
+    frontCardImageUrl: 'https://example.com/assets/wallet/design-forge-front.png',
     backCardImageUrl: 'https://example.com/assets/wallet/design-forge-back.png',
+    qrTargetUrl: 'https://example.com',
   });
 
   assert.equal(pass.id, '3388000000000000001.design-forge');
   assert.equal(pass.classId, '3388000000000000001.df_card');
   assert.equal(pass.hexBackgroundColor, '#1E1E1E');
-  assert.equal(pass.cardTitle.defaultValue.value, 'DESIGN FORGE');
-  assert.equal(pass.header.defaultValue.value, 'Forging ideas into Reality');
+  assert.equal(pass.cardTitle.defaultValue.value, 'Design Forge Studio');
+  assert.equal(pass.header.defaultValue.value, 'DESIGN FORGE');
+  assert.equal(pass.subheader?.defaultValue.value, 'Forging ideas into Reality · Digital Visiting Card');
+  assert.equal(pass.barcode?.type, 'QR_CODE');
+  assert.equal(pass.barcode?.value, 'https://example.com');
+  assert.equal(pass.barcode?.alternateText, 'Design Forge Visiting Card');
   assert.equal(pass.logo?.sourceUri.uri, 'https://example.com/assets/wallet/design-forge-logo.png');
-  assert.equal(pass.heroImage?.sourceUri.uri, 'https://example.com/assets/wallet/design-forge-hero.png');
+  assert.equal(pass.heroImage, undefined);
   assert.equal(
     pass.imageModulesData?.[0]?.mainImage.sourceUri.uri,
-    'https://example.com/assets/wallet/design-forge-back.png'
+    'https://example.com/assets/wallet/design-forge-front.png'
   );
   assert.equal(pass.linksModuleData.uris[0]?.uri, 'https://the-design-forge.vercel.app/');
   assert.equal(pass.linksModuleData.uris[1]?.uri, 'tel:+919318378900');
   assert.equal(pass.linksModuleData.uris[2]?.uri, 'mailto:designforge250@gmail.com');
 
-  const genericClass = buildDesignForgeWalletClass(pass.classId);
-  assert.deepEqual(genericClass, { id: '3388000000000000001.df_card' });
+  const genericClass = buildDesignForgeWalletClass(pass.classId, {
+    backCardImageUrl: 'https://example.com/assets/wallet/design-forge-back.png',
+  });
+  assert.equal(genericClass.id, '3388000000000000001.df_card');
+  assert.equal(
+    (genericClass.imageModulesData as Array<{ mainImage: { sourceUri: { uri: string } } }>)[0]
+      .mainImage.sourceUri.uri,
+    'https://example.com/assets/wallet/design-forge-back.png'
+  );
 });
 
 test('parseWalletCredentialsFromEnv requires env-provided Issuer ID and rejects accidental client_id', () => {

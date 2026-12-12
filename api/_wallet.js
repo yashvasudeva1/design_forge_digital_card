@@ -10,6 +10,7 @@ export const DESIGN_FORGE_PROFILE = {
   cardBgColor: '#1E1E1E',
   walletLogoAsset: '/assets/wallet/design-forge-logo.png',
   walletHeroAsset: '/assets/wallet/design-forge-hero.png',
+  walletFrontAsset: '/assets/wallet/design-forge-front.png',
   walletBackAsset: '/assets/wallet/design-forge-back.png',
 };
 
@@ -191,12 +192,31 @@ export function parseWalletCredentialsFromEnv(env = process.env) {
   };
 }
 
-export function buildDesignForgeWalletClass(classId) {
-  return {
+export function buildDesignForgeWalletClass(classId, options = {}) {
+  const genericClass = {
     id: classId,
     multipleDevicesAndHoldersAllowedStatus: 'MULTIPLE_HOLDERS',
     viewUnlockRequirement: 'UNLOCK_NOT_REQUIRED',
   };
+
+  if (options.backCardImageUrl && /^https?:\/\//i.test(options.backCardImageUrl)) {
+    genericClass.imageModulesData = [
+      {
+        id: 'visiting_card_back',
+        mainImage: {
+          sourceUri: { uri: options.backCardImageUrl },
+          contentDescription: {
+            defaultValue: {
+              language: 'en-US',
+              value: `${DESIGN_FORGE_PROFILE.brandName} visiting card back`,
+            },
+          },
+        },
+      },
+    ];
+  }
+
+  return genericClass;
 }
 
 export function buildDesignForgeWalletObject(profile, options) {
@@ -204,8 +224,13 @@ export function buildDesignForgeWalletObject(profile, options) {
   const classId = `${cleanIssuer}.df_card`;
   const objectId = `${cleanIssuer}.design-forge`;
 
+  const normalizedWebsite = normalizeUrl(profile.website);
+  const cleanWebsiteLabel = normalizedWebsite
+    .replace(/^https?:\/\//i, '')
+    .replace(/\/+$/, '');
+
   const textModulesData = [
-    { id: 'brand', header: 'STUDIO', body: profile.brandName },
+    { id: 'studio', header: 'STUDIO', body: profile.studioName },
     { id: 'tagline', header: 'CRAFT', body: profile.tagline },
   ];
 
@@ -215,9 +240,11 @@ export function buildDesignForgeWalletObject(profile, options) {
   if (profile.email.trim()) {
     textModulesData.push({ id: 'email', header: 'EMAIL', body: profile.email.trim() });
   }
+  if (cleanWebsiteLabel) {
+    textModulesData.push({ id: 'portfolio', header: 'PORTFOLIO', body: cleanWebsiteLabel });
+  }
 
   const links = [];
-  const normalizedWebsite = normalizeUrl(profile.website);
   if (normalizedWebsite) {
     links.push({
       id: 'portfolio',
@@ -240,6 +267,11 @@ export function buildDesignForgeWalletObject(profile, options) {
     });
   }
 
+  const qrTargetUrl =
+    options.qrTargetUrl && /^https?:\/\//i.test(options.qrTargetUrl)
+      ? options.qrTargetUrl
+      : normalizedWebsite;
+
   const passObject = {
     id: objectId,
     classId,
@@ -249,13 +281,19 @@ export function buildDesignForgeWalletObject(profile, options) {
     cardTitle: {
       defaultValue: {
         language: 'en-US',
-        value: profile.brandName,
+        value: profile.studioName,
       },
     },
     header: {
       defaultValue: {
         language: 'en-US',
-        value: profile.tagline,
+        value: profile.brandName,
+      },
+    },
+    subheader: {
+      defaultValue: {
+        language: 'en-US',
+        value: `${profile.tagline} · Digital Visiting Card`,
       },
     },
     textModulesData,
@@ -263,6 +301,14 @@ export function buildDesignForgeWalletObject(profile, options) {
       uris: links,
     },
   };
+
+  if (qrTargetUrl) {
+    passObject.barcode = {
+      type: 'QR_CODE',
+      value: qrTargetUrl,
+      alternateText: 'Design Forge Visiting Card',
+    };
+  }
 
   if (options.logoUrl && /^https?:\/\//i.test(options.logoUrl)) {
     passObject.logo = {
@@ -276,28 +322,18 @@ export function buildDesignForgeWalletObject(profile, options) {
     };
   }
 
-  if (options.heroImageUrl && /^https?:\/\//i.test(options.heroImageUrl)) {
-    passObject.heroImage = {
-      sourceUri: { uri: options.heroImageUrl },
-      contentDescription: {
-        defaultValue: {
-          language: 'en-US',
-          value: `${profile.brandName} visiting card front`,
-        },
-      },
-    };
-  }
-
-  if (options.backCardImageUrl && /^https?:\/\//i.test(options.backCardImageUrl)) {
+  // Full visiting card artwork placed in the bottom rounded visiting-card slot (LinkedIn-style layout)
+  const visitingCardUrl = options.frontCardImageUrl || options.backCardImageUrl;
+  if (visitingCardUrl && /^https?:\/\//i.test(visitingCardUrl)) {
     passObject.imageModulesData = [
       {
-        id: 'visiting_card_reverse',
+        id: 'visiting_card_front',
         mainImage: {
-          sourceUri: { uri: options.backCardImageUrl },
+          sourceUri: { uri: visitingCardUrl },
           contentDescription: {
             defaultValue: {
               language: 'en-US',
-              value: `${profile.brandName} visiting card back`,
+              value: `${profile.brandName} visiting card`,
             },
           },
         },
@@ -375,7 +411,7 @@ async function getGoogleWalletAccessToken(creds) {
   return data.access_token;
 }
 
-async function syncPassToGoogleWalletApi(creds, passObject) {
+async function syncPassToGoogleWalletApi(creds, classPayload, passObject) {
   try {
     const token = await getGoogleWalletAccessToken(creds);
     const headers = {
@@ -384,7 +420,6 @@ async function syncPassToGoogleWalletApi(creds, passObject) {
     };
     const baseUrl = 'https://walletobjects.googleapis.com/walletobjects/v1';
 
-    const classPayload = buildDesignForgeWalletClass(passObject.classId);
     const classGet = await fetch(
       `${baseUrl}/genericClass/${encodeURIComponent(passObject.classId)}`,
       { method: 'GET', headers }
@@ -484,22 +519,32 @@ export async function generateDesignForgeSaveUrl(publicBaseUrl, env = process.en
     resolvePublicAssetUrl(env.WALLET_LOGO_IMAGE_URL, publicBaseUrl) ||
     resolvePublicAssetUrl(DESIGN_FORGE_PROFILE.walletLogoAsset, publicBaseUrl);
 
-  const heroImageUrl =
+  const frontCardImageUrl =
     resolvePublicAssetUrl(env.WALLET_HERO_IMAGE_URL, publicBaseUrl) ||
-    resolvePublicAssetUrl(DESIGN_FORGE_PROFILE.walletHeroAsset, publicBaseUrl);
+    resolvePublicAssetUrl(DESIGN_FORGE_PROFILE.walletFrontAsset, publicBaseUrl);
 
   const backCardImageUrl =
     resolvePublicAssetUrl(env.WALLET_BACK_IMAGE_URL, publicBaseUrl) ||
     resolvePublicAssetUrl(DESIGN_FORGE_PROFILE.walletBackAsset, publicBaseUrl);
 
+  const qrTargetUrl =
+    publicBaseUrl && !isPrivatePreviewOrigin(publicBaseUrl)
+      ? publicBaseUrl
+      : DESIGN_FORGE_PROFILE.website;
+
   const passObject = buildDesignForgeWalletObject(DESIGN_FORGE_PROFILE, {
     issuerId: creds.issuerId,
     logoUrl,
-    heroImageUrl,
+    frontCardImageUrl,
+    backCardImageUrl,
+    qrTargetUrl,
+  });
+
+  const classPayload = buildDesignForgeWalletClass(passObject.classId, {
     backCardImageUrl,
   });
 
-  const synced = await syncPassToGoogleWalletApi(creds, passObject);
+  const synced = await syncPassToGoogleWalletApi(creds, classPayload, passObject);
   if (synced) {
     const skinnyClaims = {
       iss: creds.serviceAccountEmail,
@@ -521,7 +566,7 @@ export async function generateDesignForgeSaveUrl(publicBaseUrl, env = process.en
     iat: Math.floor(Date.now() / 1000),
     origins: publicBaseUrl ? [publicBaseUrl] : [DESIGN_FORGE_PROFILE.website.replace(/\/+$/, '')],
     payload: {
-      genericClasses: [{ id: passObject.classId }],
+      genericClasses: [classPayload],
       genericObjects: [passObject],
     },
   };

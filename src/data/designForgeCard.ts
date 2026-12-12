@@ -13,5 +13,6 @@ export const DESIGN_FORGE_CARD: BusinessCardProfile = {
   backCardAsset: '/assets/aistudio/1_b09d0c68.png',
   walletLogoAsset: '/assets/wallet/design-forge-logo.png',
   walletHeroAsset: '/assets/wallet/design-forge-hero.png',
+  walletFrontAsset: '/assets/wallet/design-forge-front.png',
   walletBackAsset: '/assets/wallet/design-forge-back.png',
 };

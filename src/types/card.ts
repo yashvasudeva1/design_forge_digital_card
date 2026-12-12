@@ -11,6 +11,7 @@ export interface BusinessCardProfile {
   backCardAsset: string;
   walletLogoAsset: string;
   walletHeroAsset: string;
+  walletFrontAsset: string;
   walletBackAsset: string;
 }
 
@@ -53,6 +54,17 @@ export interface GoogleWalletGenericPassObject {
       language: string;
       value: string;
     };
+  };
+  subheader?: {
+    defaultValue: {
+      language: string;
+      value: string;
+    };
+  };
+  barcode?: {
+    type: 'QR_CODE';
+    value: string;
+    alternateText?: string;
   };
   textModulesData: Array<{
     id: string;

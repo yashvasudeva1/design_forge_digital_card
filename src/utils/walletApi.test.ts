@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import {
+  DESIGN_FORGE_PROFILE,
+  buildDesignForgeWalletClass,
+  buildDesignForgeWalletObject,
   parseWalletCredentialsFromEnv,
   resolvePublicOriginFromHeaders,
 } from '../../api/_wallet.js';
@@ -133,4 +136,32 @@ test('Vercel pure-ESM API handlers enforce GET/HEAD and return valid responses',
   const redirectPost = createMockRes();
   await walletRedirectHandler({ method: 'POST', headers: {} }, redirectPost.res);
   assert.equal(redirectPost.state.statusCode, 405);
+});
+
+test('api/_wallet.js builds LinkedIn-style Wallet pass with top QR barcode and bottom visiting card images', () => {
+  const obj = buildDesignForgeWalletObject(DESIGN_FORGE_PROFILE, {
+    issuerId: '3388000000012345678',
+    logoUrl: 'https://design-forge.vercel.app/assets/wallet/design-forge-logo.png',
+    frontCardImageUrl: 'https://design-forge.vercel.app/assets/wallet/design-forge-front.png',
+    backCardImageUrl: 'https://design-forge.vercel.app/assets/wallet/design-forge-back.png',
+    qrTargetUrl: 'https://design-forge.vercel.app',
+  }) as Record<string, any>;
+  const cls = buildDesignForgeWalletClass(obj.classId, {
+    backCardImageUrl: 'https://design-forge.vercel.app/assets/wallet/design-forge-back.png',
+  }) as Record<string, any>;
+
+  assert.equal(obj.cardTitle.defaultValue.value, 'Design Forge Studio');
+  assert.equal(obj.header.defaultValue.value, 'DESIGN FORGE');
+  assert.equal(obj.barcode.type, 'QR_CODE');
+  assert.equal(obj.barcode.value, 'https://design-forge.vercel.app');
+  assert.equal(obj.barcode.alternateText, 'Design Forge Visiting Card');
+  assert.equal(obj.heroImage, undefined);
+  assert.equal(
+    obj.imageModulesData[0].mainImage.sourceUri.uri,
+    'https://design-forge.vercel.app/assets/wallet/design-forge-front.png'
+  );
+  assert.equal(
+    cls.imageModulesData[0].mainImage.sourceUri.uri,
+    'https://design-forge.vercel.app/assets/wallet/design-forge-back.png'
+  );
 });

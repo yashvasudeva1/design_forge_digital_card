@@ -75,9 +75,34 @@ export function generateVCard(profile: BusinessCardProfile): string {
   return lines.join('\r\n');
 }
 
-export function buildDesignForgeWalletClass(classId: string): Record<string, unknown> {
-  // Keep front pass layout clean without extra text rows so the front card artwork takes focus
-  return { id: classId };
+export function buildDesignForgeWalletClass(
+  classId: string,
+  options?: { backCardImageUrl?: string }
+): Record<string, unknown> {
+  const genericClass: Record<string, unknown> = {
+    id: classId,
+    multipleDevicesAndHoldersAllowedStatus: 'MULTIPLE_HOLDERS',
+    viewUnlockRequirement: 'UNLOCK_NOT_REQUIRED',
+  };
+
+  if (options?.backCardImageUrl && /^https?:\/\//i.test(options.backCardImageUrl)) {
+    genericClass.imageModulesData = [
+      {
+        id: 'visiting_card_back',
+        mainImage: {
+          sourceUri: { uri: options.backCardImageUrl },
+          contentDescription: {
+            defaultValue: {
+              language: 'en-US',
+              value: 'DESIGN FORGE visiting card back',
+            },
+          },
+        },
+      },
+    ];
+  }
+
+  return genericClass;
 }
 
 export function buildDesignForgeWalletObject(
@@ -85,8 +110,9 @@ export function buildDesignForgeWalletObject(
   options: {
     issuerId: string;
     logoUrl?: string;
-    heroImageUrl?: string;
+    frontCardImageUrl?: string;
     backCardImageUrl?: string;
+    qrTargetUrl?: string;
     classSuffix?: string;
   }
 ): GoogleWalletGenericPassObject {
@@ -118,7 +144,10 @@ export function buildDesignForgeWalletObject(
     });
   }
 
-  const textModulesData: Array<{ id: string; header: string; body: string }> = [];
+  const textModulesData: Array<{ id: string; header: string; body: string }> = [
+    { id: 'studio', header: 'STUDIO', body: profile.studioName },
+    { id: 'tagline', header: 'CRAFT', body: profile.tagline },
+  ];
   if (profile.phone.trim()) {
     textModulesData.push({ id: 'phone', header: 'PHONE', body: profile.phone.trim() });
   }
@@ -133,6 +162,11 @@ export function buildDesignForgeWalletObject(
     });
   }
 
+  const qrTargetUrl =
+    options.qrTargetUrl && /^https?:\/\//i.test(options.qrTargetUrl)
+      ? options.qrTargetUrl
+      : website;
+
   const passObject: GoogleWalletGenericPassObject = {
     id: `${issuer}.${profile.id}`,
     classId: `${issuer}.${classSuffix}`,
@@ -142,13 +176,19 @@ export function buildDesignForgeWalletObject(
     cardTitle: {
       defaultValue: {
         language: 'en-US',
-        value: profile.brandName,
+        value: profile.studioName,
       },
     },
     header: {
       defaultValue: {
         language: 'en-US',
-        value: profile.tagline,
+        value: profile.brandName,
+      },
+    },
+    subheader: {
+      defaultValue: {
+        language: 'en-US',
+        value: `${profile.tagline} · Digital Visiting Card`,
       },
     },
     textModulesData,
@@ -156,6 +196,14 @@ export function buildDesignForgeWalletObject(
       uris: links,
     },
   };
+
+  if (qrTargetUrl) {
+    passObject.barcode = {
+      type: 'QR_CODE',
+      value: qrTargetUrl,
+      alternateText: 'Design Forge Visiting Card',
+    };
+  }
 
   if (options.logoUrl && /^https?:\/\//i.test(options.logoUrl)) {
     passObject.logo = {
@@ -169,28 +217,17 @@ export function buildDesignForgeWalletObject(
     };
   }
 
-  if (options.heroImageUrl && /^https?:\/\//i.test(options.heroImageUrl)) {
-    passObject.heroImage = {
-      sourceUri: { uri: options.heroImageUrl },
-      contentDescription: {
-        defaultValue: {
-          language: 'en-US',
-          value: `${profile.brandName} visiting card front`,
-        },
-      },
-    };
-  }
-
-  if (options.backCardImageUrl && /^https?:\/\//i.test(options.backCardImageUrl)) {
+  const visitingCardUrl = options.frontCardImageUrl || options.backCardImageUrl;
+  if (visitingCardUrl && /^https?:\/\//i.test(visitingCardUrl)) {
     passObject.imageModulesData = [
       {
-        id: 'visiting_card_reverse',
+        id: 'visiting_card_front',
         mainImage: {
-          sourceUri: { uri: options.backCardImageUrl },
+          sourceUri: { uri: visitingCardUrl },
           contentDescription: {
             defaultValue: {
               language: 'en-US',
-              value: `${profile.brandName} visiting card back`,
+              value: `${profile.brandName} visiting card`,
             },
           },
         },
