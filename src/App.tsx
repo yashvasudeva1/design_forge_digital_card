@@ -45,13 +45,11 @@ export default function App() {
     };
   }, []);
 
-  const currentOrigin = typeof window !== 'undefined' ? window.location.origin : '';
   const walletDirectSaveUrl =
     walletPass?.ready && walletPass.saveUrl ? walletPass.saveUrl : null;
   const walletQrUrl = resolveGoogleWalletQrUrl({
     ready: Boolean(walletPass?.ready),
     saveUrl: walletPass?.saveUrl,
-    currentOrigin,
   });
   const walletQrErrorCorrection = walletQrUrl && walletQrUrl.length > 260 ? 'L' : 'M';
 

@@ -345,18 +345,11 @@ export function parseWalletCredentialsFromEnv(
 export function resolveGoogleWalletQrUrl(options: {
   ready: boolean;
   saveUrl: string | null | undefined;
-  currentOrigin?: string;
 }): string | null {
   if (!options.ready) return null;
 
-  // On a public HTTPS deployment (e.g. Vercel), encode the short /w endpoint (~38 chars)
-  // so the QR stays simple, crisp, and well within QR capacity while redirecting straight to Google Wallet.
-  const origin = options.currentOrigin?.trim().replace(/\/+$/, '') ?? '';
-  if (origin && /^https:\/\//i.test(origin) && !isPrivatePreviewOrigin(origin)) {
-    return `${origin}/w`;
-  }
-
-  // On local/private preview origins, never encode the preview URL; use the direct Google Wallet save URL.
+  // Encode Google's signed Save to Wallet URL, rather than an app redirect, so a scan opens
+  // Google Wallet immediately and does not visit the digital-card site first.
   const directUrl = options.saveUrl?.trim() ?? '';
   if (/^https:\/\/pay\.google\.com\/gp\/v\/save\//i.test(directUrl)) {
     return directUrl;
