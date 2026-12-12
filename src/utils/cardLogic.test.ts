@@ -133,19 +133,21 @@ test('JWT claim builders produce compact skinny claims and valid inline claims',
   assert.equal(inline.typ, 'savetowallet');
 });
 
-test('resolveGoogleWalletQrUrl always encodes the direct Google Wallet save URL', () => {
+test('resolveGoogleWalletQrUrl uses a compact public Wallet redirect and direct save URL locally', () => {
   assert.equal(
     resolveGoogleWalletQrUrl({
       ready: true,
       saveUrl: 'https://pay.google.com/gp/v/save/abc.def.ghi',
+      currentOrigin: 'https://my-card.vercel.app',
     }),
-    'https://pay.google.com/gp/v/save/abc.def.ghi'
+    'https://my-card.vercel.app/w'
   );
 
   assert.equal(
     resolveGoogleWalletQrUrl({
       ready: true,
       saveUrl: 'https://pay.google.com/gp/v/save/abc.def.ghi',
+      currentOrigin: 'http://localhost:3000',
     }),
     'https://pay.google.com/gp/v/save/abc.def.ghi'
   );

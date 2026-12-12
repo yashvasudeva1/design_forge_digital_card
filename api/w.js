@@ -14,11 +14,14 @@ export default async function handler(req, res) {
     const publicBaseUrl = resolvePublicOriginFromHeaders(req.headers);
     const saveUrl = await generateDesignForgeSaveUrl(publicBaseUrl);
     res.setHeader('Cache-Control', 'no-store');
-    res.setHeader('Location', saveUrl ?? '/');
+    if (!saveUrl) {
+      res.status(503).send('Google Wallet pass is unavailable.');
+      return;
+    }
+    res.setHeader('Location', saveUrl);
     res.status(302).end();
   } catch {
     res.setHeader('Cache-Control', 'no-store');
-    res.setHeader('Location', '/');
-    res.status(302).end();
+    res.status(503).send('Google Wallet pass is unavailable.');
   }
 }

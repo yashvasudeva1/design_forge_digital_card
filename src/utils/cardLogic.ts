@@ -345,11 +345,18 @@ export function parseWalletCredentialsFromEnv(
 export function resolveGoogleWalletQrUrl(options: {
   ready: boolean;
   saveUrl: string | null | undefined;
+  currentOrigin?: string;
 }): string | null {
   if (!options.ready) return null;
 
-  // Encode Google's signed Save to Wallet URL, rather than an app redirect, so a scan opens
-  // Google Wallet immediately and does not visit the digital-card site first.
+  // Use the dedicated Wallet redirect on a public deployment. It is deliberately short for
+  // easy scanning and redirects only to Google's Save to Wallet URL.
+  const origin = options.currentOrigin?.trim().replace(/\/+$/, '') ?? '';
+  if (origin && /^https:\/\//i.test(origin) && !isPrivatePreviewOrigin(origin)) {
+    return `${origin}/w`;
+  }
+
+  // Never encode a private preview URL. Local development falls back to the direct save URL.
   const directUrl = options.saveUrl?.trim() ?? '';
   if (/^https:\/\/pay\.google\.com\/gp\/v\/save\//i.test(directUrl)) {
     return directUrl;

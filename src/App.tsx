@@ -45,11 +45,13 @@ export default function App() {
     };
   }, []);
 
+  const currentOrigin = typeof window !== 'undefined' ? window.location.origin : '';
   const walletDirectSaveUrl =
     walletPass?.ready && walletPass.saveUrl ? walletPass.saveUrl : null;
   const walletQrUrl = resolveGoogleWalletQrUrl({
     ready: Boolean(walletPass?.ready),
     saveUrl: walletPass?.saveUrl,
+    currentOrigin,
   });
   const walletQrErrorCorrection = walletQrUrl && walletQrUrl.length > 260 ? 'L' : 'M';
 
@@ -231,7 +233,7 @@ export default function App() {
                 id="google-wallet"
                 data-testid="wallet-qr-standee"
                 aria-label="Add to Google Wallet QR code"
-                className="rounded-3xl bg-[#1E1E1E] border border-zinc-800 shadow-lg p-6 flex flex-col justify-between text-center text-[#F4F4F5]"
+                className="rounded-3xl bg-[#1E1E1E] border border-zinc-800 shadow-lg p-5 flex flex-col justify-between text-center text-[#F4F4F5]"
               >
                 <div className="space-y-4">
                   <div className="space-y-1">
@@ -249,7 +251,7 @@ export default function App() {
                       <div className="p-3 bg-white rounded-2xl">
                         <QrCodeCanvas
                           value={walletQrUrl}
-                          size={200}
+                          size={224}
                           darkColor="#09090B"
                           lightColor="#FFFFFF"
                           errorCorrection={walletQrErrorCorrection}
@@ -260,7 +262,7 @@ export default function App() {
                     ) : (
                       <div
                         data-testid="wallet-qr-placeholder"
-                        className="w-[224px] h-[224px] rounded-2xl bg-zinc-900/90 border border-zinc-800 p-5 flex flex-col items-center justify-center gap-3 text-center"
+                        className="w-[248px] h-[248px] rounded-2xl bg-zinc-900/90 border border-zinc-800 p-5 flex flex-col items-center justify-center gap-3 text-center"
                       >
                         <img
                           src={DESIGN_FORGE_CARD.walletLogoAsset}

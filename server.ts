@@ -56,9 +56,9 @@ async function startServer() {
         res.redirect(302, saveUrl);
         return;
       }
-      res.redirect(302, '/');
+      res.status(503).send('Google Wallet pass is unavailable.');
     } catch {
-      res.redirect(302, '/');
+      res.status(503).send('Google Wallet pass is unavailable.');
     }
   });
 
