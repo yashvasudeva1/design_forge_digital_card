@@ -133,7 +133,18 @@ test('JWT claim builders produce compact skinny claims and valid inline claims',
   assert.equal(inline.typ, 'savetowallet');
 });
 
-test('resolveGoogleWalletQrUrl returns direct Google Wallet link when ready and null when unconfigured', () => {
+test('resolveGoogleWalletQrUrl prefers compact /w on public HTTPS origins and direct saveUrl locally', () => {
+  // Public Vercel domain -> ultra-compact /w URL (~30 chars, never overflows QR capacity)
+  assert.equal(
+    resolveGoogleWalletQrUrl({
+      ready: true,
+      saveUrl: 'https://pay.google.com/gp/v/save/abc.def.ghi',
+      currentOrigin: 'https://my-card.vercel.app',
+    }),
+    'https://my-card.vercel.app/w'
+  );
+
+  // Localhost / dev preview -> never uses preview origin; falls back to direct saveUrl
   assert.equal(
     resolveGoogleWalletQrUrl({
       ready: true,

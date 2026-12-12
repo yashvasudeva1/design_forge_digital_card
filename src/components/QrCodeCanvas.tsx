@@ -52,7 +52,7 @@ export function QrCodeCanvas({
       })
       .catch(() => {
         if (!cancelled) {
-          setError('Payload exceeds QR code capacity. Shorten bio or portfolio items.');
+          setError('Unable to render QR code.');
         }
       });
 

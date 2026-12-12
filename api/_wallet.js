@@ -195,8 +195,6 @@ export function parseWalletCredentialsFromEnv(env = process.env) {
 export function buildDesignForgeWalletClass(classId, options = {}) {
   const genericClass = {
     id: classId,
-    multipleDevicesAndHoldersAllowedStatus: 'MULTIPLE_HOLDERS',
-    viewUnlockRequirement: 'UNLOCK_NOT_REQUIRED',
   };
 
   if (options.backCardImageUrl && /^https?:\/\//i.test(options.backCardImageUrl)) {
@@ -431,14 +429,21 @@ async function syncPassToGoogleWalletApi(creds, classPayload, passObject) {
         headers,
         body: JSON.stringify(classPayload),
       });
-      if (!classPost.ok && classPost.status !== 409) return false;
+      if (!classPost.ok && classPost.status !== 409) {
+        console.error('Google Wallet class POST failed:', classPost.status, await classPost.text());
+        return false;
+      }
     } else if (classGet.ok) {
       const classPut = await fetch(
         `${baseUrl}/genericClass/${encodeURIComponent(passObject.classId)}`,
         { method: 'PUT', headers, body: JSON.stringify(classPayload) }
       );
-      if (!classPut.ok) return false;
+      if (!classPut.ok) {
+        console.error('Google Wallet class PUT failed:', classPut.status, await classPut.text());
+        return false;
+      }
     } else {
+      console.error('Google Wallet class GET failed:', classGet.status, await classGet.text());
       return false;
     }
 
@@ -453,14 +458,21 @@ async function syncPassToGoogleWalletApi(creds, classPayload, passObject) {
         headers,
         body: JSON.stringify(passObject),
       });
-      if (!objPost.ok && objPost.status !== 409) return false;
+      if (!objPost.ok && objPost.status !== 409) {
+        console.error('Google Wallet object POST failed:', objPost.status, await objPost.text());
+        return false;
+      }
     } else if (objGet.ok) {
       const objPut = await fetch(
         `${baseUrl}/genericObject/${encodeURIComponent(passObject.id)}`,
         { method: 'PUT', headers, body: JSON.stringify(passObject) }
       );
-      if (!objPut.ok) return false;
+      if (!objPut.ok) {
+        console.error('Google Wallet object PUT failed:', objPut.status, await objPut.text());
+        return false;
+      }
     } else {
+      console.error('Google Wallet object GET failed:', objGet.status, await objGet.text());
       return false;
     }
 
@@ -566,7 +578,7 @@ export async function generateDesignForgeSaveUrl(publicBaseUrl, env = process.en
     iat: Math.floor(Date.now() / 1000),
     origins: publicBaseUrl ? [publicBaseUrl] : [DESIGN_FORGE_PROFILE.website.replace(/\/+$/, '')],
     payload: {
-      genericClasses: [classPayload],
+      genericClasses: [{ id: passObject.classId }],
       genericObjects: [passObject],
     },
   };

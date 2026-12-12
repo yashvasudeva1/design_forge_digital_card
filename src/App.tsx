@@ -46,6 +46,8 @@ export default function App() {
   }, []);
 
   const currentOrigin = typeof window !== 'undefined' ? window.location.origin : '';
+  const walletDirectSaveUrl =
+    walletPass?.ready && walletPass.saveUrl ? walletPass.saveUrl : null;
   const walletQrUrl = resolveGoogleWalletQrUrl({
     ready: Boolean(walletPass?.ready),
     saveUrl: walletPass?.saveUrl,
@@ -130,9 +132,9 @@ export default function App() {
             </a>
           </nav>
 
-          {walletQrUrl ? (
+          {walletDirectSaveUrl ? (
             <a
-              href={walletQrUrl}
+              href={walletDirectSaveUrl}
               target="_blank"
               rel="noreferrer"
               className="min-h-[40px] px-4 py-2 rounded-lg bg-[#1E1E1E] hover:bg-zinc-800 text-white text-xs font-medium inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0"
@@ -279,10 +281,10 @@ export default function App() {
                 </div>
 
                 <div className="pt-5 space-y-2.5">
-                  {walletQrUrl ? (
+                  {walletQrUrl && walletDirectSaveUrl ? (
                     <>
                       <a
-                        href={walletQrUrl}
+                        href={walletDirectSaveUrl}
                         target="_blank"
                         rel="noreferrer"
                         className="w-full min-h-[44px] px-4 py-2 rounded-xl bg-white hover:bg-zinc-100 text-zinc-950 text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
